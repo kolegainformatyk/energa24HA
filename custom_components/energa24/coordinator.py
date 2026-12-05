@@ -146,6 +146,11 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         except Exception as err:  # noqa: BLE001 - wykres nie moze zatrzymac czujnikow
             _LOGGER.warning("Energa: import statystyk nieudany (%s)", type(err).__name__)
 
+    async def async_full_refresh(self) -> None:
+        """Na zadanie: pelna historia (wszystkie dokumenty, PDF, statystyki) od razu, bez czekania na dobe."""
+        self._last_full.clear()
+        await self.async_refresh()
+
     def monthly(self, number: str) -> list[dict]:
         """Miesieczne kWh i koszt z rozliczen faktur (cala historia z archiwum)."""
         billings = [b for b in ((self._archive or {}).get(f"rozliczenia_{number}", {}) or {}).values() if "od" in b]

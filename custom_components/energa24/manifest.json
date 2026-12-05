@@ -6,12 +6,15 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "recorder"
+    "recorder",
+    "http",
+    "frontend",
+    "panel_custom"
   ],
   "documentation": "https://github.com/kolegainformatyk/energa24HA",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/kolegainformatyk/energa24HA/issues",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

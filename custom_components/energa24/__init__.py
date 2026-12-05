@@ -13,7 +13,9 @@ from .const import CONF_USE_ORLENID
 from .coordinator import Energa24Coordinator
 from .vendor_energa import EnergaClient
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
+PANEL = "energa24"
+PANEL_JS = "/energa24_static/energa24-panel.js"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -32,7 +34,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if not hass.services.has_service("energa24", "pobierz_faktury"):
         hass.services.async_register("energa24", "pobierz_faktury", _make_download_service(hass))
+    if not hass.services.has_service("energa24", "pobierz_historie"):
+        hass.services.async_register("energa24", "pobierz_historie", _make_full_refresh_service(hass))
+    await _register_panel(hass)
     return True
+
+
+async def _register_panel(hass: HomeAssistant) -> None:
+    """Panel 'Energa 24' w menu bocznym: wykres kosztow i zuzycia z calej historii."""
+    if hass.data.get("energa24_panel"):
+        return
+    from homeassistant.components import panel_custom
+    from homeassistant.components.http import StaticPathConfig
+
+    js = pathlib.Path(__file__).parent / "frontend" / "energa24-panel.js"
+    if not hass.data.get("energa24_static"):
+        # Sciezka statyczna zostaje do restartu HA (aiohttp nie pozwala jej zarejestrowac drugi raz).
+        await hass.http.async_register_static_paths([StaticPathConfig(PANEL_JS, str(js), False)])
+        hass.data["energa24_static"] = True
+    version = (await hass.async_add_executor_job(js.stat)).st_mtime_ns
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL,
+        webcomponent_name="energa24-panel",
+        sidebar_title="Energa 24",
+        sidebar_icon="mdi:receipt-text-outline",
+        module_url=f"{PANEL_JS}?v={version}",
+        require_admin=False,
+        config={},
+    )
+    hass.data["energa24_panel"] = True
+
+
+def _make_full_refresh_service(hass: HomeAssistant):
+    """Pobiera od razu cala historie (dokumenty, PDF, kWh, statystyki) dla wszystkich kont."""
+
+    async def _refresh(call: ServiceCall) -> None:
+        for entry in hass.config_entries.async_entries("energa24"):
+            coordinator = getattr(entry, "runtime_data", None)
+            if coordinator is not None:
+                await coordinator.async_full_refresh()
+
+    return _refresh
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,4 +117,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.client.close()
+        others = [e for e in hass.config_entries.async_entries("energa24") if e.entry_id != entry.entry_id and getattr(e, "runtime_data", None)]
+        if not others and hass.data.pop("energa24_panel", None):
+            from homeassistant.components import frontend
+
+            frontend.async_remove_panel(hass, PANEL)
     return unloaded

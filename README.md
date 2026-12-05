@@ -6,6 +6,22 @@ Nieoficjalna integracja Home Assistant, która pobiera z portalu [24.energa.pl](
 
 > Integracja nie jest powiązana z Energa ani Grupą Orlen. Korzysta z nieoficjalnego API portalu, więc może przestać działać po zmianach po stronie Energi.
 
+![Panel Energa 24 w Home Assistant](docs/panel.png)
+
+## Panel z wykresem
+
+Integracja dodaje w menu bocznym Home Assistant panel **Energa 24** (bez konfigurowania kart):
+
+- saldo, najbliższa płatność (na czerwono po terminie) i suma faktur w bieżącym roku,
+- koszt prądu za każdy miesiąc z kwotą nad słupkiem, domyślnie ostatnie 24 miesiące,
+- przełącznik lat z sumą zł i kWh za każdy rok całej historii konta,
+- po dotknięciu miesiąca: koszt, zużycie w kWh i średnia cena za kWh,
+- przycisk **Pobierz całą historię**.
+
+![Wybrany rok i miesiąc](docs/panel-rok.png)
+
+Zrzuty pokazują przykładowe dane.
+
 ## Co daje
 
 Dla każdego konta w Energa 24 powstają czujniki:
@@ -29,6 +45,8 @@ Saldo i najnowsze dokumenty odświeżają się co 6 godzin, a pełna historia (w
 Energa nie udostępnia zużycia w kWh przez portal ani jego API: lista faktur zawiera tylko numer, daty, kwotę i status płatności. Zużycie jest wyłącznie w treści faktury PDF (okres rozliczeniowy i kWh). Integracja raz pobiera PDF każdej faktury, odczytuje z niego okres i kWh (wbudowanym czytnikiem, bez dodatkowych bibliotek) i rozdziela je na miesiące proporcjonalnie do dni. Pliki PDF zostają lokalnie w `/config/energa24/faktury/`.
 
 Usługa `energa24.pobierz_faktury` pobiera na żądanie wszystkie brakujące PDF do tego katalogu.
+
+Pełna historia pobiera się sama raz na dobę. Żeby pobrać ją od razu (np. zaraz po instalacji), użyj przycisku **Pobierz całą historię** w panelu Energa 24, przycisku na stronie urządzenia konta albo usługi `energa24.pobierz_historie`.
 
 ## Wykres kosztów
 

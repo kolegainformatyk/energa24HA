@@ -1,3 +1,6 @@
 pobierz_faktury:
   name: Pobierz faktury
   description: Zapisuje PDF faktur i rachunki strukturalne z Energa 24 do /config/energa24/faktury (tylko lokalnie, pomija już pobrane).
+pobierz_historie:
+  name: Pobierz całą historię
+  description: Od razu pobiera z Energa 24 wszystkie dokumenty z całej historii konta, odczytuje kWh z faktur PDF i odświeża statystyki oraz wykresy (normalnie dzieje się to samo raz na dobę).
