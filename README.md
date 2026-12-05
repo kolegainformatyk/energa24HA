@@ -1,0 +1,55 @@
+# Energa 24 - faktury dla Home Assistant
+
+Nieoficjalna integracja Home Assistant, która pobiera z portalu [24.energa.pl](https://24.energa.pl) saldo konta i faktury za prąd. Dzięki niej w HA widać prawdziwe koszty z faktur, a nie tylko szacunek „zużycie × cena”.
+
+> Integracja nie jest powiązana z Energa ani Grupą Orlen. Korzysta z nieoficjalnego API portalu, więc może przestać działać po zmianach po stronie Energi.
+
+## Co daje
+
+Dla każdego konta w Energa 24 powstają czujniki:
+
+| Czujnik | Wartość |
+|---|---|
+| Energa saldo | saldo konta w zł (znaczenie znaku w atrybucie) |
+| Energa ostatnia faktura | kwota brutto ostatniej faktury; atrybuty: numer, data wystawienia, termin płatności, okres, czy zapłacona |
+| Energa najbliższa płatność | termin najstarszej niezapłaconej faktury |
+| Energa faktury | liczba faktur z 24 miesięcy; atrybut `faktury` z listą (numer, data, okres, kwota, zapłacona) |
+| Energa koszt w tym roku | suma faktur wystawionych w bieżącym roku |
+
+Dane odświeżają się co 6 godzin.
+
+## Instalacja
+
+### Przez HACS (zalecane)
+
+1. HACS → menu ⋮ → **Niestandardowe repozytoria**.
+2. Wklej `https://github.com/kolegainformatyk/energa24HA`, typ **Integracja**, dodaj.
+3. Znajdź **Energa 24 - faktury** i kliknij **Pobierz**.
+4. Zrestartuj Home Assistant.
+
+### Ręcznie
+
+1. Skopiuj katalog `custom_components/energa24` do `/config/custom_components/energa24` w Home Assistant.
+2. Zrestartuj Home Assistant.
+
+## Konfiguracja
+
+1. **Ustawienia → Urządzenia i usługi → Dodaj integrację → Energa 24**.
+2. Wpisz login i hasło do portalu 24.energa.pl. Jeśli logujesz się kontem Orlen (OrlenID), zaznacz **Konto OrlenID**.
+3. Po zatwierdzeniu czujniki pojawią się w ciągu kilkunastu sekund.
+
+Gdy hasło przestanie działać, HA sam poprosi o nowe.
+
+## Bezpieczeństwo i prywatność
+
+- Login i hasło są przechowywane wyłącznie w konfiguracji Home Assistant i wysyłane tylko do `24.energa.pl` (oraz `oid-ws.orlen.pl` przy logowaniu OrlenID). Integracja ma wbudowaną blokadę, która nie wyśle ich na żaden inny adres.
+- Tokeny sesji są trzymane tylko w pamięci.
+- Brak telemetrii; integracja nie pobiera niczego z internetu poza portalem Energi.
+
+## Podziękowania
+
+Komunikacja z portalem opiera się na bibliotece [energa24-api](https://github.com/vincentto13/energa24-api) autorstwa Pawła Rapkiewicza (licencja MIT), dołączonej w katalogu `vendor_energa` z drobnymi poprawkami bezpieczeństwa.
+
+## Licencja
+
+MIT

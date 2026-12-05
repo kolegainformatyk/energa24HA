@@ -1,0 +1,14 @@
+{
+  "domain": "energa24",
+  "name": "Energa 24 - faktury",
+  "codeowners": [
+    "@kolegainformatyk"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/kolegainformatyk/energa24HA",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/kolegainformatyk/energa24HA/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

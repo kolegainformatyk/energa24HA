@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Energa 24",
+        "description": "Zaloguj się tym samym loginem i hasłem co w portalu Energa 24.",
+        "data": {
+          "username": "Login (e-mail)",
+          "password": "Hasło",
+          "use_orlenid": "Konto OrlenID"
+        },
+        "data_description": {
+          "use_orlenid": "Włącz, jeśli logujesz się do Energa 24 kontem OrlenID."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Energa 24 - zaloguj ponownie",
+        "description": "Energa odrzuciła zapisane hasło dla {username}. Podaj aktualne hasło.",
+        "data": {
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy login lub hasło.",
+      "cannot_connect": "Nie udało się połączyć z portalem Energa 24. Spróbuj później.",
+      "unknown": "Nieoczekiwany błąd."
+    },
+    "abort": {
+      "already_configured": "To konto Energa jest już skonfigurowane.",
+      "reauth_successful": "Zalogowano ponownie."
+    }
+  }
+}
