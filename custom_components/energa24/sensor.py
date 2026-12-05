@@ -1,4 +1,4 @@
-"""Czujniki Energa 24: saldo, ostatnia faktura, najblizsza platnosc, lista, koszt roku."""
+"""Czujniki Energa 24: saldo, ostatnia faktura, najblizsza platnosc, lista, koszt roku, noty."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -42,13 +42,21 @@ def balance_attrs(acc: dict) -> dict[str, Any]:
     }
 
 
+def _invoices(acc: dict) -> list:
+    return calc.of_type(acc["invoices"], calc.TYPE_INVOICE)
+
+
+def _notes(acc: dict) -> list:
+    return calc.of_type(acc["invoices"], calc.TYPE_NOTE)
+
+
 def last_invoice_value(acc: dict) -> float | None:
-    inv = calc.latest_invoice(acc["invoices"])
+    inv = calc.latest_invoice(_invoices(acc))
     return round(calc.amount(inv), 2) if inv else None
 
 
 def last_invoice_attrs(acc: dict) -> dict[str, Any]:
-    inv = calc.latest_invoice(acc["invoices"])
+    inv = calc.latest_invoice(_invoices(acc))
     return calc.invoice_details(inv) if inv else {}
 
 
@@ -58,10 +66,11 @@ def next_payment_value(acc: dict):
 
 
 def next_payment_attrs(acc: dict) -> dict[str, Any]:
-    open_invoices = calc.unpaid(acc["invoices"])
+    open_invoices = calc.unpaid(calc.of_type(acc["invoices"], *calc.PAYABLE_TYPES))
     inv = calc.next_payment(acc["invoices"])
     return {
         "numer": inv.invoice_number if inv else None,
+        "typ": calc.doc_type(inv) if inv else None,
         "kwota": round(calc.amount(inv), 2) if inv else None,
         "termin_platnosci_zrodlo": calc.due_date(inv)[1] if inv else None,
         "liczba_niezaplaconych": len(open_invoices),
@@ -79,7 +88,7 @@ def invoices_attrs(acc: dict) -> dict[str, Any]:
 
 
 def year_value(acc: dict) -> float:
-    return calc.year_cost(acc["invoices"], dt_util.now().year)
+    return calc.year_cost(_invoices(acc), dt_util.now().year)
 
 
 def year_attrs(acc: dict) -> dict[str, Any]:
@@ -87,8 +96,21 @@ def year_attrs(acc: dict) -> dict[str, Any]:
     return {
         "rok": year,
         "liczba_faktur": sum(
-            1 for i in acc["invoices"] if i.issue_date and i.issue_date.year == year
+            1 for i in _invoices(acc) if i.issue_date and i.issue_date.year == year
         ),
+        "suma_not": calc.year_cost(_notes(acc), year),
+    }
+
+
+def notes_value(acc: dict) -> float:
+    return round(sum(calc.amount(i) for i in calc.unpaid(_notes(acc))), 2)
+
+
+def notes_attrs(acc: dict) -> dict[str, Any]:
+    notes = calc.sort_newest_first(_notes(acc))
+    return {
+        "liczba_niezaplaconych": len(calc.unpaid(notes)),
+        "noty": [calc.invoice_summary(i) for i in notes[:INVOICE_LIST_LIMIT]],
     }
 
 
@@ -139,6 +161,14 @@ SENSORS: tuple[EnergaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=year_value,
         attrs_fn=year_attrs,
+    ),
+    EnergaSensorDescription(
+        key="noty_odsetkowe",
+        name="Energa noty odsetkowe",
+        icon="mdi:percent-circle-outline",
+        native_unit_of_measurement=CURRENCY,
+        value_fn=notes_value,
+        attrs_fn=notes_attrs,
     ),
 )
 

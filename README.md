@@ -14,9 +14,23 @@ Dla każdego konta w Energa 24 powstają czujniki:
 | Energa ostatnia faktura | kwota brutto ostatniej faktury; atrybuty: numer, data wystawienia, termin płatności, okres, czy zapłacona |
 | Energa najbliższa płatność | termin najstarszej niezapłaconej faktury |
 | Energa faktury | liczba faktur z 24 miesięcy; atrybut `faktury` z listą (numer, data, okres, kwota, zapłacona) |
-| Energa koszt w tym roku | suma faktur wystawionych w bieżącym roku |
+| Energa koszt w tym roku | suma faktur wystawionych w bieżącym roku (noty odsetkowe osobno w atrybucie) |
+| Energa noty odsetkowe | suma niezapłaconych not odsetkowych; atrybut z listą not |
 
-Dane odświeżają się co 6 godzin.
+Faktury i noty odsetkowe są rozdzielane - „ostatnia faktura” nie pokaże noty za kilka złotych.
+
+Saldo i najnowsze dokumenty odświeżają się co 6 godzin, a pełna historia (wszystko, co udostępnia portal) raz na dobę.
+
+## Wykres kosztów
+
+Integracja zapisuje miesięczne kwoty faktur i not do statystyk długoterminowych Home Assistant:
+
+- `energa24:faktury_<numer konta>`
+- `energa24:noty_<numer konta>`
+
+Miesiące, które zniknęły już z portalu, zostają w archiwum integracji, więc wykres nie traci starszej historii.
+
+Aby zobaczyć wykres: dodaj do dashboardu kartę **Wykres statystyk** (statistics graph), wybierz statystykę `Energa faktury …`, okres **Miesiąc**, typ **Zmiana**, wykres **słupkowy**.
 
 ## Instalacja
 
