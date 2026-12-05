@@ -1,0 +1,3 @@
+pobierz_faktury:
+  name: Pobierz faktury
+  description: Zapisuje PDF faktur i rachunki strukturalne z Energa 24 do /config/energa24/faktury (tylko lokalnie, pomija już pobrane).

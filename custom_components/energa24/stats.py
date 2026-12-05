@@ -69,3 +69,22 @@ def import_statistics(hass: HomeAssistant, account_number: str, archive: dict[st
             async_add_external_statistics(
                 hass, metadata(statistic_id, f"{name} {account_number}"), rows_to_statistics(rows)
             )
+
+
+def import_billing_statistics(hass: HomeAssistant, account_number: str, months: list[dict]) -> None:
+    """kWh i koszt z faktur rozdzielone na miesiace zuzycia: energa24:zuzycie_<konto>, energa24:koszt_<konto>."""
+    if not months:
+        return
+    tz = dt_util.get_default_time_zone()
+    for prefix, field, unit, name in (("zuzycie", "kwh", "kWh", "Energa zuzycie z faktur"), ("koszt", "koszt", STAT_UNIT, "Energa koszt z faktur")):
+        total, rows = 0.0, []
+        for m in months:
+            year, month = (int(x) for x in m["miesiac"].split("-"))
+            state = float(m[field])
+            total = round(total + state, 2)
+            rows.append({"start": datetime(year, month, 1, tzinfo=tz), "state": state, "sum": total})
+        meta = metadata(calc.statistic_id(DOMAIN, prefix, account_number), f"{name} {account_number}")
+        meta["unit_of_measurement"] = unit
+        if unit == "kWh":
+            meta["unit_class"] = "energy"
+        async_add_external_statistics(hass, meta, rows)

@@ -220,3 +220,35 @@ def invoice_details(inv: Any) -> dict[str, Any]:
         "odsetki": inv.accrued_interest,
         "pola_z_portalu": sorted(_raw(inv)),
     }
+
+
+def allocate_monthly(billings: list[dict]) -> list[dict]:
+    """Rozliczenia z faktur (od, do, kwh, kwota) rozdzielone na miesiace proporcjonalnie do dni.
+
+    Zwraca ciagla liste {"miesiac": "RRRR-MM", "kwh", "koszt"} od najstarszego miesiaca.
+    """
+    kwh: dict[date, float] = {}
+    cost: dict[date, float] = {}
+    for b in billings:
+        try:
+            start, end = date.fromisoformat(str(b["od"])), date.fromisoformat(str(b["do"]))
+        except (KeyError, ValueError):
+            continue
+        days = (end - start).days + 1
+        if days <= 0:
+            continue
+        per_kwh = float(b.get("kwh") or 0) / days
+        per_cost = float(b.get("kwota") or 0) / days
+        day = start
+        while day <= end:
+            month = day.replace(day=1)
+            kwh[month] = kwh.get(month, 0.0) + per_kwh
+            cost[month] = cost.get(month, 0.0) + per_cost
+            day = date.fromordinal(day.toordinal() + 1)
+    if not kwh:
+        return []
+    out, month, last = [], min(kwh), max(kwh)
+    while month <= last:
+        out.append({"miesiac": month.strftime("%Y-%m"), "kwh": round(kwh.get(month, 0.0), 1), "koszt": round(cost.get(month, 0.0), 2)})
+        month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+    return out

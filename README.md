@@ -16,10 +16,17 @@ Dla każdego konta w Energa 24 powstają czujniki:
 | Energa faktury | liczba faktur z 24 miesięcy; atrybut `faktury` z listą (numer, data, okres, kwota, zapłacona) |
 | Energa koszt w tym roku | suma faktur wystawionych w bieżącym roku (noty odsetkowe osobno w atrybucie) |
 | Energa noty odsetkowe | suma niezapłaconych not odsetkowych; atrybut z listą not |
+| Energa zużycie z faktur | kWh z ostatnich 12 miesięcy; atrybut `miesiace` z kWh i kosztem za każdy miesiąc całej historii |
 
 Faktury i noty odsetkowe są rozdzielane - „ostatnia faktura” nie pokaże noty za kilka złotych.
 
 Saldo i najnowsze dokumenty odświeżają się co 6 godzin, a pełna historia (wszystko, co udostępnia portal) raz na dobę.
+
+## Zużycie z faktur
+
+Lista faktur w portalu nie podaje kWh, ale każda faktura PDF ma okres rozliczeniowy i zużycie. Integracja raz pobiera PDF każdej faktury, odczytuje z niego okres i kWh (wbudowanym czytnikiem, bez dodatkowych bibliotek) i rozdziela je na miesiące proporcjonalnie do dni. Pliki PDF zostają lokalnie w `/config/energa24/faktury/`.
+
+Usługa `energa24.pobierz_faktury` pobiera na żądanie wszystkie brakujące PDF do tego katalogu.
 
 ## Wykres kosztów
 
@@ -27,6 +34,8 @@ Integracja zapisuje miesięczne kwoty faktur i not do statystyk długoterminowyc
 
 - `energa24:faktury_<numer konta>`
 - `energa24:noty_<numer konta>`
+- `energa24:zuzycie_<numer konta>` - kWh z faktur wg miesiąca zużycia
+- `energa24:koszt_<numer konta>` - koszt z faktur wg miesiąca zużycia
 
 Miesiące, które zniknęły już z portalu, zostają w archiwum integracji, więc wykres nie traci starszej historii.
 

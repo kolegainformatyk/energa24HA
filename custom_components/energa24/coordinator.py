@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 import logging
+import os
+import re
 from typing import Any
 
 import aiohttp
@@ -14,7 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import calc, stats
+from . import calc, pdftext, stats
 from .const import (
     DOMAIN,
     FULL_HISTORY_INTERVAL,
@@ -100,15 +102,54 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             await self._import_statistics(number, docs)
         return docs
 
+    async def _billings(self, number: str, docs: list) -> dict[str, dict]:
+        """Okres i kWh z PDF kazdej faktury (raz na fakture, wynik w archiwum)."""
+        known: dict[str, dict] = dict((self._archive or {}).get(f"rozliczenia_{number}", {}))
+        folder = self.hass.config.path("energa24", "faktury")
+        for inv in calc.of_type(docs, calc.TYPE_INVOICE):
+            key = calc.doc_key(inv)
+            if key in known or not inv.dms_id:
+                continue
+            safe = re.sub(r"[^A-Za-z0-9_-]+", "_", str(inv.invoice_number or key))
+            path = os.path.join(folder, f"{safe}.pdf")
+            try:
+                if await self.hass.async_add_executor_job(os.path.exists, path):
+                    data = await self.hass.async_add_executor_job(_read_bytes, path)
+                else:
+                    data = await self.client.download_invoice(number, str(inv.dms_id))
+                    await self.hass.async_add_executor_job(_write_bytes, folder, path, data)
+                info = await self.hass.async_add_executor_job(pdftext.billing_info, data)
+            except EnergaAuthError:
+                raise
+            except Exception as err:  # noqa: BLE001 - jedna faktura nie zatrzymuje reszty
+                _LOGGER.debug("Energa: nie odczytano faktury (%s)", type(err).__name__)
+                continue
+            # Zapamietujemy tez brak danych (np. faktura bez zuzycia), zeby nie pobierac jej ponownie.
+            known[key] = {"numer": inv.invoice_number, "kwota": round(calc.amount(inv), 2),
+                          **({"od": info["od"].isoformat(), "do": info["do"].isoformat(), "kwh": info["kwh"]} if info else {})}
+        return known
+
     async def _import_statistics(self, number: str, docs: list) -> None:
         try:
             if self._archive is None:
                 self._archive = await self._store.async_load() or {}
             self._archive[number] = stats.merge_archive(self._archive.get(number, {}), docs)
+            try:
+                self._archive[f"rozliczenia_{number}"] = await self._billings(number, docs)
+            except EnergaAuthError:
+                raise
+            except Exception as err:  # noqa: BLE001 - brak kWh nie zatrzymuje wykresu kosztow
+                _LOGGER.warning("Energa: odczyt rozliczen z faktur nieudany (%s)", type(err).__name__)
             await self._store.async_save(self._archive)
             stats.import_statistics(self.hass, number, self._archive[number])
+            stats.import_billing_statistics(self.hass, number, self.monthly(number))
         except Exception as err:  # noqa: BLE001 - wykres nie moze zatrzymac czujnikow
             _LOGGER.warning("Energa: import statystyk nieudany (%s)", type(err).__name__)
+
+    def monthly(self, number: str) -> list[dict]:
+        """Miesieczne kWh i koszt z rozliczen faktur (cala historia z archiwum)."""
+        billings = [b for b in ((self._archive or {}).get(f"rozliczenia_{number}", {}) or {}).values() if "od" in b]
+        return calc.allocate_monthly(billings)
 
     async def _fetch_all(self) -> dict[str, dict[str, Any]]:
         if not self._logged_in:
@@ -125,6 +166,7 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     "balance": await self.client.get_balance(number),
                     "invoices": await self._fetch_documents(number, now),
                 }
+                data[number]["miesiace"] = self.monthly(number)
             except EnergaAuthError:
                 raise
             except (EnergaError, aiohttp.ClientError, TimeoutError, KeyError, ValueError, TypeError) as err:
@@ -152,3 +194,14 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             self._logged_in = False
             # Bez tresci wyjatku: nie ryzykujemy wypisania adresow z parametrami.
             raise UpdateFailed(f"Blad pobierania danych Energa: {type(err).__name__}") from err
+
+
+def _read_bytes(path: str) -> bytes:
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def _write_bytes(folder: str, path: str, data: bytes) -> None:
+    os.makedirs(folder, exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)

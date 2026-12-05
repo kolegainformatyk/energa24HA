@@ -163,6 +163,14 @@ SENSORS: tuple[EnergaSensorDescription, ...] = (
         attrs_fn=year_attrs,
     ),
     EnergaSensorDescription(
+        key="rozliczenia",
+        name="Energa zużycie z faktur",
+        icon="mdi:chart-bar",
+        native_unit_of_measurement="kWh",
+        value_fn=lambda acc: round(sum(m["kwh"] for m in (acc.get("miesiace") or [])[-12:]), 1) if acc.get("miesiace") else None,
+        attrs_fn=lambda acc: {"miesiace": acc.get("miesiace") or [], "opis": "kWh i koszt z faktur rozdzielone na miesiace zuzycia; stan = ostatnie 12 miesiecy"},
+    ),
+    EnergaSensorDescription(
         key="noty_odsetkowe",
         name="Energa noty odsetkowe",
         icon="mdi:percent-circle-outline",
