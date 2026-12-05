@@ -2,6 +2,8 @@
 
 Nieoficjalna integracja Home Assistant, która pobiera z portalu [24.energa.pl](https://24.energa.pl) saldo konta i faktury za prąd. Dzięki niej w HA widać prawdziwe koszty z faktur, a nie tylko szacunek „zużycie × cena”.
 
+**Zużycie (kWh) jest odczytywane z faktur PDF.** Energa nie udostępnia zużycia w danych portalu (lista faktur zawiera tylko kwoty i daty), więc integracja sama pobiera PDF każdej faktury i odczytuje z niego okres rozliczeniowy i kWh - szczegóły w sekcji [Zużycie z faktur](#zużycie-z-faktur).
+
 > Integracja nie jest powiązana z Energa ani Grupą Orlen. Korzysta z nieoficjalnego API portalu, więc może przestać działać po zmianach po stronie Energi.
 
 ## Co daje
@@ -24,7 +26,7 @@ Saldo i najnowsze dokumenty odświeżają się co 6 godzin, a pełna historia (w
 
 ## Zużycie z faktur
 
-Lista faktur w portalu nie podaje kWh, ale każda faktura PDF ma okres rozliczeniowy i zużycie. Integracja raz pobiera PDF każdej faktury, odczytuje z niego okres i kWh (wbudowanym czytnikiem, bez dodatkowych bibliotek) i rozdziela je na miesiące proporcjonalnie do dni. Pliki PDF zostają lokalnie w `/config/energa24/faktury/`.
+Energa nie udostępnia zużycia w kWh przez portal ani jego API: lista faktur zawiera tylko numer, daty, kwotę i status płatności. Zużycie jest wyłącznie w treści faktury PDF (okres rozliczeniowy i kWh). Integracja raz pobiera PDF każdej faktury, odczytuje z niego okres i kWh (wbudowanym czytnikiem, bez dodatkowych bibliotek) i rozdziela je na miesiące proporcjonalnie do dni. Pliki PDF zostają lokalnie w `/config/energa24/faktury/`.
 
 Usługa `energa24.pobierz_faktury` pobiera na żądanie wszystkie brakujące PDF do tego katalogu.
 
