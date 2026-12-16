@@ -1,6 +1,7 @@
 """Koordynator: saldo i najnowsze dokumenty co 6 godzin, pelna historia co 24 godziny."""
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta
 import logging
 import os
@@ -72,6 +73,8 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._store = Store(hass, 1, f"{DOMAIN}_archiwum_{getattr(entry, 'entry_id', 'test')}")
         self._archive: dict[str, Any] | None = None
         self._wide_range_ok = True
+        # Odczyt PDF faktur (kWh, okres) w tle, po jednym zadaniu na konto.
+        self._billing_tasks: dict[str, asyncio.Task] = {}
 
     async def _fetch_documents(self, number: str, now: datetime) -> list:
         """Pelna historia, gdy minelo 24 h; inaczej ostatnie dni scalone z pamiecia."""
@@ -134,17 +137,47 @@ class Energa24Coordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if self._archive is None:
                 self._archive = await self._store.async_load() or {}
             self._archive[number] = stats.merge_archive(self._archive.get(number, {}), docs)
-            try:
-                self._archive[f"rozliczenia_{number}"] = await self._billings(number, docs)
-            except EnergaAuthError:
-                raise
-            except Exception as err:  # noqa: BLE001 - brak kWh nie zatrzymuje wykresu kosztow
-                _LOGGER.warning("Energa: odczyt rozliczen z faktur nieudany (%s)", type(err).__name__)
             await self._store.async_save(self._archive)
             stats.import_statistics(self.hass, number, self._archive[number])
             stats.import_billing_statistics(self.hass, number, self.monthly(number))
         except Exception as err:  # noqa: BLE001 - wykres nie moze zatrzymac czujnikow
             _LOGGER.warning("Energa: import statystyk nieudany (%s)", type(err).__name__)
+        self._start_billings(number, docs)
+
+    def _start_billings(self, number: str, docs: list) -> None:
+        """PDF faktur w tle: pierwsze pobranie (setki PDF) nie blokuje konfiguracji ani startu HA."""
+        task = self._billing_tasks.get(number)
+        if task is not None and not task.done():
+            return
+        coro = self._billings_in_background(number, docs)
+        name = f"energa24_rozliczenia_{number}"
+        if self.config_entry is None:
+            self._billing_tasks[number] = self.hass.async_create_background_task(coro, name)
+        else:
+            self._billing_tasks[number] = self.config_entry.async_create_background_task(self.hass, coro, name)
+
+    async def _billings_in_background(self, number: str, docs: list) -> None:
+        try:
+            billings = await self._billings(number, docs)
+        except EnergaAuthError:
+            # Sesja wygasla w trakcie: kolejne odswiezenie zaloguje sie ponownie i wznowi odczyt.
+            _LOGGER.debug("Energa: odczyt rozliczen przerwany (sesja)")
+            return
+        except Exception as err:  # noqa: BLE001 - brak kWh nie zatrzymuje wykresu kosztow
+            _LOGGER.warning("Energa: odczyt rozliczen z faktur nieudany (%s)", type(err).__name__)
+            return
+        try:
+            if self._archive is None:
+                self._archive = await self._store.async_load() or {}
+            self._archive[f"rozliczenia_{number}"] = billings
+            await self._store.async_save(self._archive)
+            stats.import_billing_statistics(self.hass, number, self.monthly(number))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Energa: import statystyk nieudany (%s)", type(err).__name__)
+            return
+        if self.data and number in self.data:
+            self.data[number]["miesiace"] = self.monthly(number)
+            self.async_update_listeners()
 
     async def async_full_refresh(self) -> None:
         """Na zadanie: pelna historia (wszystkie dokumenty, PDF, statystyki) od razu, bez czekania na dobe."""
